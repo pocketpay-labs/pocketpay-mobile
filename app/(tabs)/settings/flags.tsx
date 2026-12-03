@@ -1,13 +1,18 @@
 import React from 'react';
 import { View, Text, StyleSheet, Switch, ScrollView } from 'react-native';
-import { useTheme } from '../../src/hooks/useTheme';
-import { SIZES, RADIUS, ThemeColors } from '../../src/constants/theme';
-import { FEATURE_FLAGS, isFeatureEnabled } from '../../src/config/featureFlags';
+import { Redirect } from 'expo-router';
+import { useTheme } from '../../../src/hooks/useTheme';
+import { SIZES, RADIUS, ThemeColors } from '../../../src/constants/theme';
+import { FEATURE_FLAGS, isFeatureEnabled } from '../../../src/config/featureFlags';
 import { KeyRound, AlertTriangle, CheckCircle } from 'lucide-react-native';
 
 export default function FeatureFlagsScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
+
+  if (!__DEV__) {
+    return <Redirect href="/(tabs)" />;
+  }
 
   const renderFlag = (key: keyof typeof FEATURE_FLAGS) => {
     const flag = FEATURE_FLAGS[key];

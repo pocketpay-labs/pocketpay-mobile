@@ -419,4 +419,22 @@ const createStyles = (colors: ThemeColors) =>
   sendButton: {
     marginBottom: SIZES.xxl,
   },
+  warningContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 196, 0, 0.1)',
+    padding: SIZES.sm,
+    borderRadius: RADIUS.md,
+    marginBottom: SIZES.md,
+    gap: SIZES.xs,
+  },
+  warningIcon: {
+    marginRight: SIZES.xs,
+  },
+  warningText: {
+    flex: 1,
+    color: colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 16,
+  },
   });

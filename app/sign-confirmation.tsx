@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   Alert,
+  Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../src/hooks/useTheme';
@@ -115,7 +116,7 @@ export default function SignConfirmationScreen() {
   if (!source || !destination || !amount) {
     return (
       <View style={[styles.container, styles.centerContent]}>
-        <ScreenHeader title="Error" showBack />
+        <ScreenHeader title="Error" />
         <View style={styles.errorCard}>
           <XCircle size={48} color={colors.error} style={styles.errorIcon} />
           <Text style={styles.errorTitle}>Invalid Transaction</Text>
@@ -134,7 +135,7 @@ export default function SignConfirmationScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Confirm Signing" showBack onBack={handleCancel} />
+      <ScreenHeader title="Confirm Signing" />
 
       <ScrollView
         style={styles.scrollView}
@@ -307,7 +308,7 @@ function createStyles(colors: ThemeColors) {
     warningBanner: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.warningBackground || `${colors.warning}20`,
+      backgroundColor: `${colors.warning}20`,
       padding: SIZES.md,
       borderRadius: RADIUS.md,
       marginBottom: SIZES.md,
@@ -340,7 +341,7 @@ function createStyles(colors: ThemeColors) {
     cardTitle: {
       fontSize: 18,
       fontWeight: '600',
-      color: colors.text,
+      color: colors.textPrimary,
       marginBottom: SIZES.md,
     },
     detailRow: {
@@ -363,7 +364,7 @@ function createStyles(colors: ThemeColors) {
     },
     detailValue: {
       fontSize: 14,
-      color: colors.text,
+      color: colors.textPrimary,
       fontWeight: '400',
       textAlign: 'right',
       flex: 1,
@@ -375,7 +376,7 @@ function createStyles(colors: ThemeColors) {
     },
     contactLabel: {
       fontSize: 14,
-      color: colors.text,
+      color: colors.textPrimary,
       fontWeight: '500',
       marginBottom: 2,
     },
@@ -406,7 +407,7 @@ function createStyles(colors: ThemeColors) {
     securityTitle: {
       fontSize: 16,
       fontWeight: '600',
-      color: colors.text,
+      color: colors.textPrimary,
     },
     securityPoint: {
       flexDirection: 'row',

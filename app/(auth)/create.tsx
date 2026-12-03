@@ -118,24 +118,6 @@ export default function CreateWalletScreen() {
     );
   }
 
-  // ── Success State ──────────────────────────────────────────
-  if (isSuccess) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.content}>
-          <View style={styles.successIcon}>
-            <CheckCircle color={colors.success} size={64} />
-          </View>
-          <Text style={styles.title}>Wallet Created!</Text>
-          <Text style={styles.subtitle}>
-            Your Testnet wallet is ready. Fund it with the Friendbot on the home screen to start sending test XLM.
-          </Text>
-        </View>
-        <AsyncActionButton title="Go to Wallet" onPress={handleGoToWallet} />
-      </View>
-    );
-  }
-
   // ── Generate State ─────────────────────────────────────────
   if (!keypair) {
     return (

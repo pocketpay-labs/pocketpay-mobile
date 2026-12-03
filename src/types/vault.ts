@@ -1,3 +1,7 @@
+export type LockStatus = 'locked' | 'matured' | 'withdrawn';
+
+export type { Lock as VaultLock } from '../store/vaultStore';
+
 export type VaultActionState =
   | 'idle'
   | 'review'
