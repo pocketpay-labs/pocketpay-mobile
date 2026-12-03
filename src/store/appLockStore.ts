@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import {
   hasHardwareAsync,
   isEnrolledAsync,
@@ -12,6 +13,8 @@ const LOCK_ENABLED_KEY = '@pocketpay_app_lock';
 const LAST_AUTH_KEY = '@pocketpay_last_auth';
 
 interface AppLockState {
+  /** Whether the initial lock state check has completed */
+  isLockInitialized: boolean;
   /** Whether the user has enabled app lock in settings */
   isLockEnabled: boolean;
   /** Whether the current session has been authenticated */
@@ -34,6 +37,7 @@ interface AppLockState {
 }
 
 export const useAppLockStore = create<AppLockState>((set, get) => ({
+  isLockInitialized: false,
   isLockEnabled: false,
   isAuthenticated: false,
   isAuthenticating: false,
@@ -43,25 +47,38 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
 
   initializeLock: async () => {
     try {
-      const [storedLock, bioAvailable, enrolled] = await Promise.all([
-        AsyncStorage.getItem(LOCK_ENABLED_KEY),
+      const [secureLock, legacyLock, bioAvailable, enrolled] = await Promise.all([
+        SecureStore.getItemAsync(LOCK_ENABLED_KEY).catch(() => null),
+        AsyncStorage.getItem(LOCK_ENABLED_KEY).catch(() => null),
         hasHardwareAsync(),
         isEnrolledAsync(),
       ]);
 
+      let storedLock = secureLock;
+      if (storedLock === null && legacyLock !== null) {
+        storedLock = legacyLock;
+        await SecureStore.setItemAsync(LOCK_ENABLED_KEY, legacyLock, {
+          keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+        }).catch(() => {});
+        await AsyncStorage.removeItem(LOCK_ENABLED_KEY).catch(() => {});
+      }
+
       const hasBio = bioAvailable && enrolled;
+      const enabled = storedLock === 'true';
 
       set({
-        isLockEnabled: storedLock === 'true',
+        isLockInitialized: true,
+        isLockEnabled: enabled,
         hasBiometrics: hasBio,
         availableTypes: hasBio
           ? [AuthenticationType.FINGERPRINT, AuthenticationType.FACIAL_RECOGNITION].filter(Boolean)
           : [],
-        isAuthenticated: !(storedLock === 'true'), // If lock is enabled, start unauthenticated
+        isAuthenticated: !enabled, // If lock is enabled, start unauthenticated
       });
     } catch (err) {
       console.error('Failed to initialize app lock:', err);
-      set({ isLockEnabled: false, isAuthenticated: true, hasBiometrics: false });
+      // Fail closed on unexpected initialization errors
+      set({ isLockInitialized: true, isLockEnabled: true, isAuthenticated: false, hasBiometrics: false });
     }
   },
 
@@ -80,7 +97,9 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
           hasBiometrics: false,
           availableTypes: [],
         });
-        await AsyncStorage.setItem(LOCK_ENABLED_KEY, 'true');
+        await SecureStore.setItemAsync(LOCK_ENABLED_KEY, 'true', {
+          keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+        });
         return;
       }
 
@@ -89,7 +108,9 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
         hasBiometrics: true,
         availableTypes: [AuthenticationType.FINGERPRINT, AuthenticationType.FACIAL_RECOGNITION],
       });
-      await AsyncStorage.setItem(LOCK_ENABLED_KEY, 'true');
+      await SecureStore.setItemAsync(LOCK_ENABLED_KEY, 'true', {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
     } catch (err) {
       console.error('Failed to enable app lock:', err);
     }
@@ -97,7 +118,10 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
 
   disableLock: async () => {
     set({ isLockEnabled: false, isAuthenticated: true, authError: null });
-    await AsyncStorage.setItem(LOCK_ENABLED_KEY, 'false');
+    await SecureStore.setItemAsync(LOCK_ENABLED_KEY, 'false', {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    }).catch(() => {});
+    await AsyncStorage.removeItem(LOCK_ENABLED_KEY).catch(() => {});
     try {
       await AsyncStorage.removeItem(LAST_AUTH_KEY);
     } catch {

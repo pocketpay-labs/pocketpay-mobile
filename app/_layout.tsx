@@ -87,16 +87,23 @@ function RootContent() {
 
     if (publicKey && inAuthGroup) {
       // User is signed in and trying to access auth screens, redirect to main
-      // If there's a pending deep link, replay it now that the user is authenticated.
+      // If there's a pending deep link, replay it only if it matches our safe allowlist
       if (pendingDeepLink.current) {
         const url = pendingDeepLink.current;
         pendingDeepLink.current = null;
-        // Use Linking.openURL to let Expo Router resolve the path from the full URL
-        Linking.openURL(url);
+        const isAllowedDeepLink =
+          /^(pocketpay|stellar-pocketpay):\/\/(send|receive|vault|settings|contacts|transaction\/[A-Za-z0-9_-]+)(\?.*)?$/i.test(
+            url,
+          );
+        if (isAllowedDeepLink) {
+          Linking.openURL(url);
+        } else {
+          router.replace('/(tabs)');
+        }
       } else {
         router.replace('/(tabs)');
       }
-    } else if (!publicKey && !inAuthGroup && segments[0] !== 'send' && segments[0] !== 'receive' && segments[0] !== 'review-transaction') {
+    } else if (!publicKey && !inAuthGroup && segments[0] !== 'send' && segments[0] !== 'receive') {
       // User is NOT signed in and trying to access main screens, redirect to auth.
       // Preserve the deep link URL so we can replay it after authentication.
       if (initialUrl && !pendingDeepLink.current) {

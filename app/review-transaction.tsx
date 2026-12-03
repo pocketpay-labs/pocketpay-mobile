@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { server } from '../src/services/stellar';
 import {
   View,
@@ -10,6 +10,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../src/hooks/useTheme';
 import { useSignerStore } from '../src/store/signerStore';
 import { useWalletStore } from '../src/store/walletStore';
+import { validateAddress, validateAmount, validateMemo } from '../src/utils/validation';
 import { SIZES, RADIUS, ThemeColors } from '../src/constants/theme';
 import { formatAmount } from '../src/utils/amount';
 import { resolveAddressLabel } from '../src/utils/contacts';
@@ -87,6 +88,7 @@ export default function ReviewTransactionScreen() {
   const contacts = useAppStore((state) => state.contacts);
   const store = useSignerStore();
   const { phase, error } = store;
+  const isSigningRef = useRef(false);
 
   const destination = params.destination || '';
   const amount = params.amount || '';
@@ -98,6 +100,14 @@ export default function ReviewTransactionScreen() {
   // Start the review when the screen mounts
   useEffect(() => {
     if (!destination || !amount || !publicKey) {
+      router.back();
+      return;
+    }
+    if (
+      validateAddress(destination.trim()) ||
+      validateAmount(amount.trim(), undefined) ||
+      (memo.trim() && validateMemo(memo.trim()))
+    ) {
       router.back();
       return;
     }
@@ -136,34 +146,49 @@ export default function ReviewTransactionScreen() {
   }, [phase, store.lastResult]);
 
   const handleConfirmSign = async () => {
-    const { sendXlmTransaction } = await import('../src/services/stellar');
-    const secretKey = await getSecretKey();
-    if (!secretKey) {
-      store.failSigning({
-        type: 'signer_unavailable',
-        message: WALLET_SECRET_ACCESS_MESSAGE,
-      });
-      return;
-    }
-    const fee = await server.fetchBaseFee();
-    store.startReview({
-      requestId: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
-      sourcePublicKey: publicKey!,
-      destinationPublicKey: destination.trim(),
-      destinationLabel: destinationContact?.isContact ? destinationContact.label : null,
-      amount: amount.trim(),
-      assetCode: 'XLM',
-      memo: memo.trim() || undefined,
-      network: getNetworkLabel(),
-      createdAt: new Date().toISOString(),
-      timeoutSeconds: 30,
-      fee: fee.toString(),
-    });
-
-    store.enterHandoff();
-    store.enterSigning();
+    if (isSigningRef.current) return;
+    isSigningRef.current = true;
 
     try {
+      if (
+        validateAddress(destination.trim()) ||
+        validateAmount(amount.trim(), undefined) ||
+        (memo.trim() && validateMemo(memo.trim()))
+      ) {
+        store.failSigning({
+          type: 'unknown',
+          message: 'Invalid transaction parameters.',
+        });
+        return;
+      }
+
+      const { sendXlmTransaction } = await import('../src/services/stellar');
+      const secretKey = await getSecretKey();
+      if (!secretKey) {
+        store.failSigning({
+          type: 'signer_unavailable',
+          message: WALLET_SECRET_ACCESS_MESSAGE,
+        });
+        return;
+      }
+      const fee = await server.fetchBaseFee();
+      store.startReview({
+        requestId: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
+        sourcePublicKey: publicKey!,
+        destinationPublicKey: destination.trim(),
+        destinationLabel: destinationContact?.isContact ? destinationContact.label : null,
+        amount: amount.trim(),
+        assetCode: 'XLM',
+        memo: memo.trim() || undefined,
+        network: getNetworkLabel(),
+        createdAt: new Date().toISOString(),
+        timeoutSeconds: 30,
+        fee: fee.toString(),
+      });
+
+      store.enterHandoff();
+      store.enterSigning();
+
       const result = await sendXlmTransaction(
         secretKey,
         destination.trim(),
@@ -207,6 +232,8 @@ export default function ReviewTransactionScreen() {
         message: isCancelled ? rawMessage : UNCONFIRMED_SUBMISSION_MESSAGE,
         raw: err,
       });
+    } finally {
+      isSigningRef.current = false;
     }
   };
 

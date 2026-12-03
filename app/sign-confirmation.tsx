@@ -23,6 +23,8 @@ import {
 } from 'lucide-react-native';
 import { AsyncActionButton, Button, ScreenHeader } from '@/components';
 import { useConfirm } from '../src/hooks/useConfirm';
+import { useWalletStore } from '../src/store/walletStore';
+import { validateAddress, validateAmount, validateMemo } from '../src/utils/validation';
 
 const getNetworkLabel = (): string => {
   const network = (process.env.EXPO_PUBLIC_STELLAR_NETWORK || 'TESTNET').toUpperCase();
@@ -56,16 +58,23 @@ export default function SignConfirmationScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const contacts = useAppStore((state) => state.contacts);
+  const { publicKey: walletPublicKey } = useWalletStore();
   const { confirm, confirmationDialog } = useConfirm();
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const source = params.source || '';
+  // Derive source & network from trusted app state/config rather than URL params
+  const source = walletPublicKey || params.source || '';
   const destination = params.destination || '';
   const amount = params.amount || '';
-  const assetCode = params.assetCode || 'XLM';
+  const assetCode = 'XLM';
   const memo = params.memo || '';
   const fee = params.fee || 'Unknown';
-  const network = params.network || getNetworkLabel();
+  const network = getNetworkLabel();
+
+  const destErr = destination.trim() ? validateAddress(destination.trim()) : 'Missing destination';
+  const amtErr = amount.trim() ? validateAmount(amount.trim(), undefined) : 'Missing amount';
+  const memoErr = memo.trim() ? validateMemo(memo.trim()) : null;
+  const hasInvalidParams = Boolean(destErr || amtErr || memoErr);
 
   const destinationContact = destination.trim()
     ? resolveAddressLabel(destination.trim(), contacts)
@@ -113,7 +122,7 @@ export default function SignConfirmationScreen() {
   };
 
   // Validate params
-  if (!source || !destination || !amount) {
+  if (!source || !destination || !amount || hasInvalidParams) {
     return (
       <View style={[styles.container, styles.centerContent]}>
         <ScreenHeader title="Error" />

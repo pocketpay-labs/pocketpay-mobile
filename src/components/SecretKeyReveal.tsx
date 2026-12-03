@@ -5,7 +5,7 @@ import { RADIUS, SIZES, ThemeColors } from '../constants/theme';
 import { useTheme } from '../hooks/useTheme';
 import { useConfirm } from '../hooks/useConfirm';
 import { Button } from './Button';
-import { copyToClipboard } from '../utils/clipboard';
+import { copySensitiveToClipboard } from '../utils/clipboard';
 
 interface SecretKeyRevealProps {
   secretKey: string;
@@ -53,9 +53,9 @@ export const SecretKeyReveal: React.FC<SecretKeyRevealProps> = ({
   };
 
   const handleCopy = async () => {
-    const result = await copyToClipboard(secretKey);
+    const result = await copySensitiveToClipboard(secretKey);
     if (result.ok) {
-      Alert.alert('Copied', 'Secret key copied to clipboard. Keep it safe!');
+      Alert.alert('Copied', 'Secret key copied to clipboard. It will be cleared in 60 seconds.');
     } else {
       Alert.alert(
         'Copy Failed',

@@ -52,7 +52,6 @@ export const SendPaymentForm: React.FC = () => {
     setIsSubmitting(true);
     try {
       // Submit payment logic here
-      console.log('Submitting payment:', formData);
       // On success, reset dirty state and navigate
       resetDirty();
       router.push('/(tabs)');

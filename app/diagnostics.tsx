@@ -15,6 +15,7 @@ import { SIZES, RADIUS, ThemeColors } from '../src/constants/theme';
 import { useTheme } from '../src/hooks/useTheme';
 import { useWalletStore } from '../src/store/walletStore';
 import { useVaultStore } from '../src/store/vaultStore';
+import { redactSensitiveString } from '../src/utils/redactSensitive';
 import {
   Info,
   Smartphone,
@@ -167,8 +168,8 @@ export default function DiagnosticsScreen() {
 
   // Add error summary if there are recent errors
   const errors: string[] = [];
-  if (walletError) errors.push(`Wallet: ${walletError}`);
-  if (vaultError) errors.push(`Vault: ${vaultError}`);
+  if (walletError) errors.push(`Wallet: ${redactSensitiveString(walletError)}`);
+  if (vaultError) errors.push(`Vault: ${redactSensitiveString(vaultError)}`);
 
   if (errors.length > 0) {
     sections.push({

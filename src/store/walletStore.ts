@@ -160,7 +160,9 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
   setWallet: async (publicKey: string, secretKey: string) => {
     try {
-      await SecureStore.setItemAsync(WALLET_KEY, secretKey);
+      await SecureStore.setItemAsync(WALLET_KEY, secretKey, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
       set({ publicKey, balance: DEFAULT_BALANCE, transactions: [], pendingTransactions: {}, error: null });
       return true;
     } catch {

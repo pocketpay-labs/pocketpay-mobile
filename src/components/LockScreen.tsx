@@ -11,7 +11,7 @@ interface LockScreenProps {
 }
 
 export const LockScreen: React.FC<LockScreenProps> = ({ children }) => {
-  const { isLockEnabled, isAuthenticated, isAuthenticating, hasBiometrics, authError, authenticate, lock, initializeLock } =
+  const { isLockInitialized, isLockEnabled, isAuthenticated, isAuthenticating, hasBiometrics, authError, authenticate, lock, initializeLock } =
     useAppLockStore();
   const { publicKey } = useWalletStore();
 
@@ -23,20 +23,23 @@ export const LockScreen: React.FC<LockScreenProps> = ({ children }) => {
   // Handle app state changes (foreground/background)
   const handleAppStateChange = useCallback(
     (nextState: AppStateStatus) => {
-      // When coming back from background, lock the app if lock is enabled and user has a wallet
-      if (nextState === 'active' && isLockEnabled && publicKey) {
-        // Check if we recently authenticated (within last 30 seconds — don't re-lock on quick switches)
-        // We lock on every resume for security
+      // Lock immediately on background/inactive when lock is enabled (and not mid-prompt)
+      if ((nextState === 'background' || nextState === 'inactive') && isLockEnabled && publicKey && !isAuthenticating) {
         lock();
       }
     },
-    [isLockEnabled, publicKey, lock]
+    [isLockEnabled, publicKey, isAuthenticating, lock]
   );
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', handleAppStateChange);
     return () => subscription.remove();
   }, [handleAppStateChange]);
+
+  // Wait for lock state initialization before rendering protected content
+  if (!isLockInitialized) {
+    return <View style={styles.container} />;
+  }
 
   // No wallet or lock not enabled — show children directly
   if (!publicKey || !isLockEnabled) {

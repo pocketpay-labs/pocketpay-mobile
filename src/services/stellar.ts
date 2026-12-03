@@ -210,7 +210,7 @@ export const sendXlmTransaction = async (
     const response = await server.submitTransaction(transaction);
     return response;
   } catch (error: any) {
-    console.error('Error sending transaction:', error?.response?.data || error);
+    console.error('Error sending transaction:', error?.response?.data?.extras?.result_codes || error?.message || 'Unknown error');
     throw new Error(error?.response?.data?.extras?.result_codes?.transaction || 'Transaction failed');
   }
 };

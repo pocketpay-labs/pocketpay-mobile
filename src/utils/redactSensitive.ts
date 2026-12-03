@@ -36,7 +36,7 @@ export function redactSensitiveString(input: string): string {
   return out;
 }
 
-export function redactSensitiveValue(value: unknown): unknown {
+export function redactSensitiveValue(value: unknown, seen = new WeakSet<object>()): unknown {
   if (value == null) return value;
 
   if (typeof value === 'string') {
@@ -51,8 +51,15 @@ export function redactSensitiveValue(value: unknown): unknown {
     return sanitizeError(value);
   }
 
+  if (typeof value === 'object') {
+    if (seen.has(value)) {
+      return '[Circular]';
+    }
+    seen.add(value);
+  }
+
   if (Array.isArray(value)) {
-    return value.map(redactSensitiveValue);
+    return value.map((item) => redactSensitiveValue(item, seen));
   }
 
   if (typeof value === 'object') {
@@ -62,7 +69,7 @@ export function redactSensitiveValue(value: unknown): unknown {
         result[key] = REDACTED_VALUE;
         continue;
       }
-      result[key] = redactSensitiveValue(nested);
+      result[key] = redactSensitiveValue(nested, seen);
     }
     return result;
   }

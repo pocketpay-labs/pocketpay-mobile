@@ -23,6 +23,33 @@ export async function copyToClipboard(text: string): Promise<CopyResult> {
 }
 
 /**
+ * Copy sensitive text (such as a secret key) to the clipboard and
+ * automatically clear it after `clearAfterMs` if unchanged.
+ */
+export async function copySensitiveToClipboard(
+  text: string,
+  clearAfterMs = 60_000,
+): Promise<CopyResult> {
+  const result = await copyToClipboard(text);
+  if (result.ok && clearAfterMs > 0) {
+    const timer = setTimeout(async () => {
+      try {
+        const current = await Clipboard.getStringAsync();
+        if (current === text) {
+          await Clipboard.setStringAsync('');
+        }
+      } catch {
+        // Best-effort clipboard wipe
+      }
+    }, clearAfterMs);
+    if (typeof (timer as any).unref === 'function') {
+      (timer as any).unref();
+    }
+  }
+  return result;
+}
+
+/**
  * React hook for clipboard copy with automatic "copied" state reset.
  *
  * Returns an object with:

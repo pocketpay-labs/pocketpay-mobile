@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, Switch } from 'react-native';
-import { useRouter } from 'expo-router';
+import React, { useMemo, useState, useCallback, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, Alert, Switch, AppState } from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { SIZES, RADIUS, ThemeColors } from '../../src/constants/theme';
 import { useTheme } from '../../src/hooks/useTheme';
 import { useWalletStore } from '../../src/store/walletStore';
 import { useAppLockStore } from '../../src/store/appLockStore';
+import { useNetworkEnvironment } from '../../src/features/settings/useNetworkEnvironment';
 import { Moon, Sun, Shield } from 'lucide-react-native';
 import { SecretKeyReveal } from '../../src/components/SecretKeyReveal';
 import { WalletResetConfirmModal } from '../../src/components/WalletResetConfirmModal';
@@ -16,13 +17,38 @@ export default function SettingsScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { clearWallet, getSecretKey } = useWalletStore();
   const { isLockEnabled, enableLock, disableLock, authenticate } = useAppLockStore();
+  const { networkLabel } = useNetworkEnvironment();
   const [showSecret, setShowSecret] = useState(false);
   const [secretKey, setSecretKey] = useState<string | null>(null);
   const [showResetModal, setShowResetModal] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
+  // Clear any revealed secret key from memory when leaving the tab or backgrounding
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setShowSecret(false);
+        setSecretKey(null);
+      };
+    }, [])
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        setShowSecret(false);
+        setSecretKey(null);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   const handleExportKey = async () => {
     if (!showSecret) {
+      if (isLockEnabled) {
+        const authed = await authenticate();
+        if (!authed) return;
+      }
       const secret = await getSecretKey();
       if (secret) {
         setSecretKey(secret);
@@ -50,8 +76,10 @@ export default function SettingsScreen() {
 
   const handleToggleLock = async (enable: boolean) => {
     if (enable) {
-      await enableLock();
-      await authenticate();
+      const authed = await authenticate();
+      if (authed) {
+        await enableLock();
+      }
     } else {
       Alert.alert(
         'Disable App Lock',
@@ -62,7 +90,10 @@ export default function SettingsScreen() {
             text: 'Disable',
             style: 'destructive',
             onPress: async () => {
-              await disableLock();
+              const authed = await authenticate();
+              if (authed) {
+                await disableLock();
+              }
             },
           },
         ]
@@ -157,7 +188,7 @@ export default function SettingsScreen() {
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Stellar PocketPay v1.0.0</Text>
-          <Text style={styles.footerText}>Network: Testnet</Text>
+          <Text style={styles.footerText}>Network: {networkLabel}</Text>
         </View>
       </ScrollView>
       <WalletResetConfirmModal
