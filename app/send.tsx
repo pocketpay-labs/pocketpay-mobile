@@ -274,6 +274,7 @@ export default function SendScreen() {
             placeholder="Payment reference"
             value={memo}
             onChangeText={handleMemoChange}
+            error={errors.memo}
             helperText="Add a note for the recipient"
           />
         </View>

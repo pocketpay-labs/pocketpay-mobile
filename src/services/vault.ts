@@ -16,8 +16,14 @@ import * as StellarSdk from '@stellar/stellar-sdk';
  * see docs/vault-integration-risks.md.
  */
 
-const SOROBAN_RPC_URL =
+const RAW_SOROBAN_RPC_URL =
   process.env.EXPO_PUBLIC_SOROBAN_RPC_URL || 'https://soroban-testnet.stellar.org';
+
+if (typeof __DEV__ !== 'undefined' && !__DEV__ && !RAW_SOROBAN_RPC_URL.startsWith('https://')) {
+  throw new Error('EXPO_PUBLIC_SOROBAN_RPC_URL must use https:// in production builds.');
+}
+
+const SOROBAN_RPC_URL = RAW_SOROBAN_RPC_URL;
 
 const VAULT_CONTRACT_ID = (process.env.EXPO_PUBLIC_VAULT_CONTRACT_ID || '').trim();
 
@@ -154,7 +160,18 @@ const invokeVault = async (
       );
     }
 
-    const confirmation = await server.getTransaction(sendResponse.hash);
+    const maxPollAttempts = 30;
+    let confirmation = await server.getTransaction(sendResponse.hash);
+    for (
+      let attempt = 1;
+      attempt < maxPollAttempts &&
+      confirmation.status === StellarSdk.rpc.Api.GetTransactionStatus.NOT_FOUND;
+      attempt++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      confirmation = await server.getTransaction(sendResponse.hash);
+    }
+
     if (confirmation.status !== StellarSdk.rpc.Api.GetTransactionStatus.SUCCESS) {
       throw new Error(`Vault ${method} failed on-chain (status: ${confirmation.status})`);
     }

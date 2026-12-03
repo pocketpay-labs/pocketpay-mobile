@@ -138,13 +138,8 @@ export const validateAmount = (
     return "Please enter an amount.";
   }
 
-  const value = Number(trimmed);
-  if (!/^\d+(\.\d+)?$/.test(trimmed) || Number.isNaN(value)) {
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) {
     return "Please enter a valid number.";
-  }
-
-  if (value <= 0) {
-    return "Amount must be more than 0.";
   }
 
   const decimals = trimmed.split(".")[1];
@@ -152,13 +147,36 @@ export const validateAmount = (
     return "Amount can have at most 7 decimal places.";
   }
 
-  if (balance !== undefined) {
-    const balanceValue = Number(balance);
-    if (value > balanceValue) {
-      return "You don't have enough XLM for this payment.";
+  const toStroopsBigInt = (val: string): bigint | null => {
+    const parts = val.trim().split('.');
+    const whole = parts[0] || '0';
+    const frac = (parts[1] || '').slice(0, 7).padEnd(7, '0');
+    try {
+      return BigInt(whole) * 10_000_000n + BigInt(frac);
+    } catch {
+      return null;
     }
-    if (value > balanceValue - MIN_XLM_RESERVE) {
-      return `You need to keep at least ${MIN_XLM_RESERVE} XLM in your wallet, so this amount is too high.`;
+  };
+
+  const amountStroops = toStroopsBigInt(trimmed);
+  if (amountStroops === null) {
+    return "Please enter a valid number.";
+  }
+
+  if (amountStroops <= 0n) {
+    return "Amount must be more than 0.";
+  }
+
+  if (balance !== undefined) {
+    const balanceStroops = toStroopsBigInt(balance);
+    if (balanceStroops !== null) {
+      if (amountStroops > balanceStroops) {
+        return "You don't have enough XLM for this payment.";
+      }
+      const reserveStroops = BigInt(Math.round(MIN_XLM_RESERVE * 10_000_000));
+      if (amountStroops > balanceStroops - reserveStroops) {
+        return `You need to keep at least ${MIN_XLM_RESERVE} XLM in your wallet, so this amount is too high.`;
+      }
     }
   }
 

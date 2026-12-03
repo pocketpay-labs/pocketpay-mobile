@@ -160,9 +160,13 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
   setWallet: async (publicKey: string, secretKey: string) => {
     try {
-      await SecureStore.setItemAsync(WALLET_KEY, secretKey, {
-        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-      });
+      if (SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY !== undefined) {
+        await SecureStore.setItemAsync(WALLET_KEY, secretKey, {
+          keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+        });
+      } else {
+        await SecureStore.setItemAsync(WALLET_KEY, secretKey);
+      }
       set({ publicKey, balance: DEFAULT_BALANCE, transactions: [], pendingTransactions: {}, error: null });
       return true;
     } catch {
@@ -250,8 +254,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
         lastRefreshed: Date.now(),
         isLoading: false,
         balanceState: 'available',
-        // Also update funding status: if we got balance data, the account exists
-        fundingStatus: 'funded',
+        // Avoid marking an unfunded 404 account (0 balance, 0 history) as funded
+        fundingStatus: isZero && page.records.length === 0 ? get().fundingStatus : 'funded',
       });
     } catch (err: any) {
       console.error('Failed to refresh wallet data');

@@ -46,11 +46,11 @@ export default function VaultScreen() {
   const { state: networkState, disableWriteActions: networkDisabled, retry: retryNetwork } = useNetworkState({ error: walletError });
   const {
     balance,
-    locks: _unused_locks,
+    locks,
     isConfigured,
     contractId,
     isLoadingBalance,
-    isLoadingLocks: _unused_isLoadingLocks,
+    isLoadingLocks,
     isSubmitting,
     balanceError,
     vaultError,
@@ -103,9 +103,7 @@ export default function VaultScreen() {
     checkIntro();
   }, []);
 
-  // ---- Multi-lock state (placeholder data until contract integration) ----
-  const [locks, setLocks] = useState<VaultLock[]>([]);
-  const [isLoadingLocks, setIsLoadingLocks] = useState(true);
+  // ---- Multi-lock state ----
   const [locksError, setLocksError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -140,7 +138,7 @@ export default function VaultScreen() {
     // Set pending action and execute the deposit flow directly —
     // the DepositPreview itself serves as the confirmation step.
     setPendingAction('deposit');
-    handleConfirmAction();
+    void handleConfirmAction('deposit');
   };
 
   const vaultAction = useVaultAction();
@@ -174,12 +172,13 @@ export default function VaultScreen() {
     setConfirmVisible(true);
   };
 
- const handleConfirmAction = async () => {
-    if (!publicKey || !pendingAction) return;
+ const handleConfirmAction = async (actionOverride?: 'deposit' | 'withdraw' | 'lock') => {
+    const activeAction = actionOverride ?? pendingAction;
+    if (!publicKey || !activeAction) return;
 
     await vaultAction.run({
       sign: async () => {
-        if (pendingAction === 'withdraw') {
+        if (activeAction === 'withdraw') {
           const secret = await getSecretKey();
           if (!secret) throw new Error(WALLET_SECRET_ACCESS_MESSAGE);
           return secret;
@@ -187,11 +186,11 @@ export default function VaultScreen() {
         return null;
       },
       submit: async () => {
-        if (pendingAction === 'lock') {
+        if (activeAction === 'lock') {
           const unlockDate = new Date(Date.now() + LOCK_PERIOD_SECONDS * 1000);
           await addLock(depositForm.amount, unlockDate.toISOString());
           return { txHash: 'mock-lock' };
-        } else if (pendingAction === 'deposit') {
+        } else if (activeAction === 'deposit') {
           const hash = await depositForm.submit(publicKey, getSecretKey, deposit, walletBalance);
           return { txHash: hash || 'mock-deposit' };
         } else {

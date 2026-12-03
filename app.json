@@ -16,7 +16,8 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSFaceIDUsageDescription": "PocketPay uses Face ID to lock and protect your wallet."
+        "NSFaceIDUsageDescription": "PocketPay uses Face ID to lock and protect your wallet.",
+        "NSCameraUsageDescription": "PocketPay uses the camera to scan Stellar payment QR codes."
       }
     },
     "android": {
@@ -37,6 +38,12 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "PocketPay uses Face ID to lock and protect your wallet."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "PocketPay uses the camera to scan Stellar payment QR codes."
         }
       ]
     ]

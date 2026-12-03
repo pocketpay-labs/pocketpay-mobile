@@ -2,9 +2,14 @@ import * as StellarSdk from '@stellar/stellar-sdk';
 import * as ExpoCrypto from 'expo-crypto';
 import { Buffer } from 'buffer';
 
-export const server = new StellarSdk.Horizon.Server(
-  process.env.EXPO_PUBLIC_STELLAR_HORIZON_URL || 'https://horizon-testnet.stellar.org'
-);
+const RAW_HORIZON_URL =
+  process.env.EXPO_PUBLIC_STELLAR_HORIZON_URL || 'https://horizon-testnet.stellar.org';
+
+if (typeof __DEV__ !== 'undefined' && !__DEV__ && !RAW_HORIZON_URL.startsWith('https://')) {
+  throw new Error('EXPO_PUBLIC_STELLAR_HORIZON_URL must use https:// in production builds.');
+}
+
+export const server = new StellarSdk.Horizon.Server(RAW_HORIZON_URL);
 
 /** Horizon operation record type used for transaction history. */
 export type PaymentRecord = StellarSdk.Horizon.ServerApi.OperationRecord;
@@ -226,6 +231,10 @@ const isAccountNotFoundError = (error: unknown): boolean =>
  * Only works on testnet; throws on mainnet or if funding fails.
  */
 export const fundWithFriendbot = async (publicKey: string): Promise<void> => {
+  const network = (process.env.EXPO_PUBLIC_STELLAR_NETWORK || 'TESTNET').toUpperCase();
+  if (network !== 'TESTNET') {
+    throw new Error('Friendbot funding is only available on Stellar Testnet.');
+  }
   try {
     const url = `https://friendbot.stellar.org?addr=${encodeURIComponent(publicKey)}`;
     const response = await fetch(url);
