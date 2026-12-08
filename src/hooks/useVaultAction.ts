@@ -7,6 +7,10 @@ interface VaultActionSteps<TSigned, TResult> {
   confirm: (txHash: string) => Promise<TResult>;
 }
 
+export type VaultActionRunResult =
+  | { ok: true; txHash: string }
+  | { ok: false; error: string };
+
 /**
  * useVaultAction
  *
@@ -20,25 +24,31 @@ interface VaultActionSteps<TSigned, TResult> {
 export function useVaultAction<TSigned = unknown, TResult = unknown>() {
   const [status, setStatus] = useState<VaultActionStatus>({ state: 'idle' });
 
-  const run = useCallback(async (steps: VaultActionSteps<TSigned, TResult>) => {
-    try {
-      setStatus({ state: 'signing' });
-      const signed = await steps.sign();
+  const run = useCallback(
+    async (steps: VaultActionSteps<TSigned, TResult>): Promise<VaultActionRunResult> => {
+      try {
+        setStatus({ state: 'signing' });
+        const signed = await steps.sign();
 
-      setStatus({ state: 'submission' });
-      const { txHash } = await steps.submit(signed);
+        setStatus({ state: 'submission' });
+        const { txHash } = await steps.submit(signed);
 
-      setStatus({ state: 'pending', txHash });
-      await steps.confirm(txHash);
+        setStatus({ state: 'pending', txHash });
+        await steps.confirm(txHash);
 
-      setStatus((prev) => ({ state: 'confirmed', txHash: prev.txHash }));
-    } catch (err) {
-      setStatus({
-        state: 'failed',
-        error: err instanceof Error ? err.message : 'Action failed. Please try again.',
-      });
-    }
-  }, []);
+        setStatus({ state: 'confirmed', txHash });
+        return { ok: true, txHash };
+      } catch (err) {
+        const error = err instanceof Error ? err.message : 'Action failed. Please try again.';
+        setStatus({
+          state: 'failed',
+          error,
+        });
+        return { ok: false, error };
+      }
+    },
+    [],
+  );
 
   const reset = useCallback(() => setStatus({ state: 'idle' }), []);
 

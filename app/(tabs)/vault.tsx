@@ -176,7 +176,7 @@ export default function VaultScreen() {
     const activeAction = actionOverride ?? pendingAction;
     if (!publicKey || !activeAction) return;
 
-    await vaultAction.run({
+    const outcome = await vaultAction.run({
       sign: async () => {
         if (activeAction === 'withdraw') {
           const secret = await getSecretKey();
@@ -200,15 +200,14 @@ export default function VaultScreen() {
           return { txHash: hash || 'mock-withdraw' };
         }
       },
-      confirm: async () => {
+      confirm: async (txHash) => {
         setConfirmVisible(false);
-        const hash = vaultAction.status.txHash;
         setReceiptData({
-          actionType: pendingAction as 'deposit' | 'withdraw' | 'lock',
+          actionType: activeAction,
           amount: depositForm.amount,
-          status: vaultAction.status.state === 'confirmed' ? 'Success' : 'Failed',
+          status: 'Success',
           date: new Date().toLocaleString(),
-          transactionHash: hash || null,
+          transactionHash: txHash || null,
         });
         setReceiptVisible(true);
 
@@ -217,10 +216,10 @@ export default function VaultScreen() {
       },
     });
 
-    if (vaultAction.status.state === 'failed') {
+    if (!outcome.ok) {
       setConfirmVisible(false);
       setReceiptData({
-        actionType: pendingAction as 'deposit' | 'withdraw' | 'lock',
+        actionType: activeAction,
         amount: depositForm.amount,
         status: 'Failed',
         date: new Date().toLocaleString(),
