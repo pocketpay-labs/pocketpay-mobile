@@ -9,8 +9,15 @@ import {
   SecurityLevel,
 } from 'expo-local-authentication';
 
-const LOCK_ENABLED_KEY = '@pocketpay_app_lock';
+const SECURE_LOCK_ENABLED_KEY = 'pocketpay_app_lock';
+const LEGACY_LOCK_ENABLED_KEY = '@pocketpay_app_lock';
 const LAST_AUTH_KEY = '@pocketpay_last_auth';
+
+function getSecureStoreOptions(): SecureStore.SecureStoreOptions | undefined {
+  return SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY !== undefined
+    ? { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
+    : undefined;
+}
 
 interface AppLockState {
   /** Whether the initial lock state check has completed */
@@ -48,8 +55,8 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   initializeLock: async () => {
     try {
       const [secureLock, legacyLock, bioAvailable, enrolled] = await Promise.all([
-        SecureStore.getItemAsync(LOCK_ENABLED_KEY).catch(() => null),
-        AsyncStorage.getItem(LOCK_ENABLED_KEY).catch(() => null),
+        SecureStore.getItemAsync(SECURE_LOCK_ENABLED_KEY).catch(() => null),
+        AsyncStorage.getItem(LEGACY_LOCK_ENABLED_KEY).catch(() => null),
         hasHardwareAsync(),
         isEnrolledAsync(),
       ]);
@@ -57,10 +64,16 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       let storedLock = secureLock;
       if (storedLock === null && legacyLock !== null) {
         storedLock = legacyLock;
-        await SecureStore.setItemAsync(LOCK_ENABLED_KEY, legacyLock, {
-          keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-        }).catch(() => {});
-        await AsyncStorage.removeItem(LOCK_ENABLED_KEY).catch(() => {});
+        let migrated = false;
+        try {
+          await SecureStore.setItemAsync(SECURE_LOCK_ENABLED_KEY, legacyLock, getSecureStoreOptions());
+          migrated = true;
+        } catch {
+          migrated = false;
+        }
+        if (migrated) {
+          await AsyncStorage.removeItem(LEGACY_LOCK_ENABLED_KEY).catch(() => {});
+        }
       }
 
       const hasBio = bioAvailable && enrolled;
@@ -84,21 +97,19 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
 
   enableLock: async () => {
     try {
-      // Verify biometrics are available before enabling
       const [hasHW, enrolled] = await Promise.all([
         hasHardwareAsync(),
         isEnrolledAsync(),
       ]);
 
+      await SecureStore.setItemAsync(SECURE_LOCK_ENABLED_KEY, 'true', getSecureStoreOptions());
+
       if (!hasHW || !enrolled) {
-        // Allow enabling even without biometrics — will fall back to device PIN/pattern
         set({
           isLockEnabled: true,
           hasBiometrics: false,
           availableTypes: [],
-        });
-        await SecureStore.setItemAsync(LOCK_ENABLED_KEY, 'true', {
-          keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+          authError: null,
         });
         return;
       }
@@ -107,25 +118,23 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
         isLockEnabled: true,
         hasBiometrics: true,
         availableTypes: [AuthenticationType.FINGERPRINT, AuthenticationType.FACIAL_RECOGNITION],
+        authError: null,
       });
-      await SecureStore.setItemAsync(LOCK_ENABLED_KEY, 'true', {
-        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-      });
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to enable app lock:', err);
+      set({ authError: err?.message || 'Failed to enable app lock' });
     }
   },
 
   disableLock: async () => {
-    set({ isLockEnabled: false, isAuthenticated: true, authError: null });
-    await SecureStore.setItemAsync(LOCK_ENABLED_KEY, 'false', {
-      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    }).catch(() => {});
-    await AsyncStorage.removeItem(LOCK_ENABLED_KEY).catch(() => {});
     try {
-      await AsyncStorage.removeItem(LAST_AUTH_KEY);
-    } catch {
-      // Non-critical
+      await SecureStore.setItemAsync(SECURE_LOCK_ENABLED_KEY, 'false', getSecureStoreOptions());
+      set({ isLockEnabled: false, isAuthenticated: true, authError: null });
+      await AsyncStorage.removeItem(LEGACY_LOCK_ENABLED_KEY).catch(() => {});
+      await AsyncStorage.removeItem(LAST_AUTH_KEY).catch(() => {});
+    } catch (err: any) {
+      console.error('Failed to disable app lock:', err);
+      set({ authError: err?.message || 'Failed to disable app lock' });
     }
   },
 
