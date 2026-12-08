@@ -167,7 +167,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       } else {
         await SecureStore.setItemAsync(WALLET_KEY, secretKey);
       }
-      set({ publicKey, balance: DEFAULT_BALANCE, transactions: [], pendingTransactions: {}, error: null });
+      set({ ...resetWalletState(), publicKey, error: null });
       return true;
     } catch {
       console.error(PERSIST_WALLET_ERROR);

@@ -144,7 +144,7 @@ export const fetchTransactionsPage = async (
 
     return { records, nextCursor, hasMore };
   } catch (error: any) {
-    if (error.message && error.message.includes('not found')) {
+    if (isNotFoundError(error)) {
       return { records: [], nextCursor: null, hasMore: false };
     }
     console.error('Error fetching transactions page:', error);
@@ -215,8 +215,13 @@ export const sendXlmTransaction = async (
     const response = await server.submitTransaction(transaction);
     return response;
   } catch (error: any) {
-    console.error('Error sending transaction:', error?.response?.data?.extras?.result_codes || error?.message || 'Unknown error');
-    throw new Error(error?.response?.data?.extras?.result_codes?.transaction || 'Transaction failed');
+    const resultCodes = error?.response?.data?.extras?.result_codes;
+    const failingOp = Array.isArray(resultCodes?.operations)
+      ? resultCodes.operations.find((code: unknown) => typeof code === 'string' && code !== 'op_success')
+      : undefined;
+    const message = failingOp || resultCodes?.transaction || error?.message || 'Transaction failed';
+    console.error('Error sending transaction:', resultCodes || error?.message || 'Unknown error');
+    throw new Error(message);
   }
 };
 
