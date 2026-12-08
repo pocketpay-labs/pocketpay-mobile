@@ -23,22 +23,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async () => {}),
 }));
 
-jest.mock('lucide-react-native', () => ({
-  PiggyBank: () => null,
-  ShieldCheck: () => null,
-  AlertTriangle: () => null,
-  XCircle: () => null,
-  Info: () => null,
-  ArrowDownCircle: () => null,
-  ArrowUpCircle: () => null,
-  Lock: () => null,
-  X: () => null,
-  ShieldAlert: () => null,
-  Network: () => null,
-  WifiOff: () => null,
-  Ban: () => null,
-}));
-
 process.env.EXPO_PUBLIC_SOROBAN_RPC_URL = 'https://soroban-testnet.stellar.org';
 
 jest.mock('../src/services/vault', () => ({

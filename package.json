@@ -30,7 +30,8 @@
       "^expo-router$": "<rootDir>/__mocks__/expo-router.ts",
       "^expo-secure-store$": "<rootDir>/__mocks__/expo-secure-store.ts",
       "^pocketpay-sdk$": "<rootDir>/__mocks__/pocketpay-sdk.ts",
-      "^@stellar/stellar-sdk$": "<rootDir>/__mocks__/@stellar/stellar-sdk.ts"
+      "^@stellar/stellar-sdk$": "<rootDir>/__mocks__/@stellar/stellar-sdk.ts",
+      "^lucide-react-native$": "<rootDir>/__mocks__/lucide-react-native.ts"
     }
   },
   "dependencies": {

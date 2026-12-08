@@ -37,14 +37,6 @@ jest.mock('../src/store/appStore', () => {
 });
 jest.mock('pocketpay-sdk', () => ({ validatePublicKey: jest.fn(() => true) }));
 jest.mock('expo-router');
-jest.mock('lucide-react-native', () => ({
-  Send: () => null,
-  ScanLine: () => null,
-  X: () => null,
-  ShieldCheck: () => null,
-  ArrowRight: () => null,
-  AlertTriangle: () => null,
-}));
 
 // expo-camera mock – controllable via module-level variables (same pattern as contacts.scan.test.tsx)
 let mockPermissionGranted = true;
